@@ -1,26 +1,164 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  JEE Society — dark only.
+  Warm near-black ground, royal red as the single accent.
+  No light theme: the palette is fixed, not media-query driven.
+
+  The accent carries two shades of one hue, not two colours: `royal` is deep
+  enough to take near-white text on a filled button, `royal-bright` is light
+  enough to clear 4.5:1 as small text on the near-black ground. Errors sit in
+  amber, because a red warning beside a red brand stops reading as a warning.
+*/
+@theme {
+  --color-ink: #110d0e;
+  --color-panel: #1a1416;
+  --color-field: #221a1c;
+  --color-line: #2e2427;
+  --color-line-strong: #413336;
+  --color-paper: #f4edec;
+  --color-muted: #a3948f;
+  --color-faint: #6e615f;
+  --color-royal: #c81e35;
+  --color-royal-bright: #ef4d5c;
+  --color-royal-deep: #7a1522;
+  --color-royal-ghost: #351014;
+  --color-on-accent: #fff1f2;
+  --color-alarm: #f0a93a;
+
+  --radius-panel: 0.875rem;
+  --radius-control: 0.5rem;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-newsreader);
+  --font-sans: var(--font-hanken);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
+  background-color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-ink);
+  color: var(--color-paper);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-synthesis-weight: none;
+}
+
+::selection {
+  background-color: var(--color-royal);
+  color: var(--color-on-accent);
+}
+
+/* One focus treatment everywhere, always visible. */
+:focus-visible {
+  outline: 2px solid var(--color-royal-bright);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+input,
+textarea {
+  font: inherit;
+}
+
+textarea {
+  field-sizing: content;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-faint);
+}
+
+/* Checkbox: drawn, not the UA default, so it reads on near-black. */
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 0.3rem;
+  background-color: var(--color-field);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--color-royal-deep);
+}
+
+input[type="checkbox"]:checked {
+  background-color: var(--color-royal);
+  border-color: var(--color-royal);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff1f2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
+  background-size: 100%;
+}
+
+input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* The one orchestrated moment: the form seals itself on submit. */
+@keyframes seal-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes seal-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-seal-in {
+  animation: seal-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-seal-stamp {
+  animation: seal-stamp 520ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.animate-toast-in {
+  animation: toast-in 200ms ease-out both;
 }
