@@ -1,6 +1,7 @@
 import {
   boolean,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -28,3 +29,24 @@ export const complaints = pgTable(
 
 export type Complaint = typeof complaints.$inferSelect;
 export type NewComplaint = typeof complaints.$inferInsert;
+
+/**
+ * Shared counters for the rate limiter.
+ *
+ * These live in Postgres rather than process memory because on Vercel every
+ * serverless instance has its own memory — so an in-memory limit quietly
+ * multiplies by the number of running instances, loosening exactly when a
+ * flood scales the app out. One row per key per window; expired rows are
+ * pruned opportunistically on write.
+ */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    key: text("key").primaryKey(),
+    count: integer("count").notNull().default(0),
+    resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("rate_limits_reset_at_idx").on(table.resetAt)],
+);
+
+export type RateLimitRow = typeof rateLimits.$inferSelect;

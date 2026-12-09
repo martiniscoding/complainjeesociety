@@ -44,7 +44,10 @@ export async function POST(request: Request) {
   }
 
   const key = `login:${clientIp(request.headers)}`;
-  const limit = checkRateLimit(key, { limit: 10, windowMs: 15 * 60 * 1000 });
+  const limit = await checkRateLimit(key, {
+    limit: 10,
+    windowMs: 15 * 60 * 1000,
+  });
   if (!limit.ok) {
     return NextResponse.json(
       { error: "Too many attempts. Try again in a few minutes." },
@@ -59,7 +62,7 @@ export async function POST(request: Request) {
     );
   }
 
-  resetRateLimit(key);
+  await resetRateLimit(key);
   await startAdminSession();
   return NextResponse.json({ ok: true });
 }

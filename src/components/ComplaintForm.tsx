@@ -5,6 +5,10 @@ import { Button } from "@/components/Button";
 import { TextAreaField, TextField } from "@/components/Field";
 import { Toast } from "@/components/Toast";
 import {
+  TurnstileWidget,
+  type TurnstileHandle,
+} from "@/components/TurnstileWidget";
+import {
   COMPLAINT_MAX,
   COMPLAINT_MIN,
   complaintInputSchema,
@@ -32,7 +36,9 @@ export function ComplaintForm() {
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const firstFieldRef = useRef<HTMLInputElement>(null);
+  const turnstileRef = useRef<TurnstileHandle>(null);
 
   const set = useCallback(
     (key: keyof Values) => (value: string) => {
@@ -61,6 +67,15 @@ export function ComplaintForm() {
       return;
     }
 
+    // The widget normally solves in well under a second, so an empty token
+    // here almost always means the page just loaded.
+    if (!turnstileToken) {
+      setToast(
+        "Just finishing the verification check — try again in a moment.",
+      );
+      return;
+    }
+
     setErrors({});
     setSubmitting(true);
 
@@ -68,12 +83,15 @@ export function ComplaintForm() {
       const response = await fetch("/api/complaints", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({ ...parsed.data, turnstileToken }),
       });
 
       const payload = await response.json().catch(() => null);
 
       if (!response.ok) {
+        // A token is single-use and may already be spent, so always take a
+        // fresh one rather than retrying with one the server could reject.
+        turnstileRef.current?.reset();
         if (payload?.fields) setErrors(payload.fields);
         setToast(
           payload?.error ??
@@ -85,6 +103,7 @@ export function ComplaintForm() {
       setValues(EMPTY);
       setSent(true);
     } catch {
+      turnstileRef.current?.reset();
       setToast(
         "We couldn't reach the server. Check your connection and try again.",
       );
@@ -178,6 +197,12 @@ export function ComplaintForm() {
             onChange={(event) => set("website")(event.target.value)}
           />
         </div>
+
+        <TurnstileWidget
+          onToken={setTurnstileToken}
+          ref={turnstileRef}
+          className="pt-1"
+        />
 
         <div className="pt-1">
           <Button type="submit" loading={submitting} className="w-full sm:w-auto">
