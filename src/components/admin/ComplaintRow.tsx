@@ -83,6 +83,12 @@ export function ComplaintRow({
             </time>
           </div>
 
+          {complaint.headMentorName ? (
+            <p className="mt-1 text-[0.8125rem] text-faint">
+              Head of mentor: {complaint.headMentorName}
+            </p>
+          ) : null}
+
           <p
             id={bodyId}
             ref={setBody}

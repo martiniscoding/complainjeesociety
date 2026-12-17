@@ -17,8 +17,8 @@ export function TrustNotes() {
 
       <div className="rounded-panel border border-line border-l-2 border-l-royal bg-panel px-4 py-4 sm:px-5">
         <p className="font-display text-[1.0625rem] leading-relaxed text-muted italic sm:text-lg">
-          Don&rsquo;t worry, your mentor will never know about you. Your
-          complaint is completely confidential.
+          Don&rsquo;t worry, the mentor will not know about your complaint.
+          Your identity is completely confidential.
         </p>
       </div>
     </div>

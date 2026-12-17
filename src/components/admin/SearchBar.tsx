@@ -33,8 +33,8 @@ export function SearchBar({
         type="search"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="Search by mentor or student"
-        aria-label="Search complaints by mentor or student name"
+        placeholder="Search by student, mentor or head"
+        aria-label="Search complaints by student, mentor or head of mentor name"
         maxLength={120}
         className="w-full rounded-control border border-line bg-field py-2.5 pr-3 pl-9 text-[0.9375rem] text-paper transition-colors placeholder:text-faint hover:border-line-strong focus:border-royal-bright focus:outline-none"
       />

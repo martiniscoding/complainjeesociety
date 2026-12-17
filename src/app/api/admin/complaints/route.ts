@@ -29,8 +29,9 @@ export async function GET(request: Request) {
     const pattern = `%${escapeLike(query)}%`;
     conditions.push(
       or(
-        ilike(complaints.mentorName, pattern),
         ilike(complaints.studentName, pattern),
+        ilike(complaints.mentorName, pattern),
+        ilike(complaints.headMentorName, pattern),
       ),
     );
   }

@@ -12,8 +12,11 @@ export const complaints = pgTable(
   "complaints",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    mentorName: text("mentor_name").notNull(),
     studentName: text("student_name").notNull(),
+    mentorName: text("mentor_name").notNull(),
+    // Nullable because complaints filed before this field existed don't have
+    // one. The form requires it; the admin list shows a dash for the old rows.
+    headMentorName: text("head_mentor_name"),
     complaint: text("complaint").notNull(),
     isResolved: boolean("is_resolved").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })

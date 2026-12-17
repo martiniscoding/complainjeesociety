@@ -110,8 +110,9 @@ export async function POST(request: Request) {
 
   try {
     await getDb().insert(schema.complaints).values({
-      mentorName: parsed.data.mentorName,
       studentName: parsed.data.studentName,
+      mentorName: parsed.data.mentorName,
+      headMentorName: parsed.data.headMentorName,
       complaint: parsed.data.complaint,
     });
   } catch (error) {

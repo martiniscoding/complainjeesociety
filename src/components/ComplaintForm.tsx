@@ -17,15 +17,17 @@ import {
 import { cn } from "@/lib/utils";
 
 type Values = {
-  mentorName: string;
   studentName: string;
+  mentorName: string;
+  headMentorName: string;
   complaint: string;
   website: string;
 };
 
 const EMPTY: Values = {
-  mentorName: "",
   studentName: "",
+  mentorName: "",
+  headMentorName: "",
   complaint: "",
   website: "",
 };
@@ -140,6 +142,17 @@ export function ComplaintForm() {
       >
         <TextField
           ref={firstFieldRef}
+          label="Your name"
+          name="studentName"
+          value={values.studentName}
+          onChange={(event) => set("studentName")(event.target.value)}
+          autoComplete="off"
+          maxLength={120}
+          required
+          error={errors.studentName}
+        />
+
+        <TextField
           label="Mentor name"
           name="mentorName"
           value={values.mentorName}
@@ -151,14 +164,14 @@ export function ComplaintForm() {
         />
 
         <TextField
-          label="Your name"
-          name="studentName"
-          value={values.studentName}
-          onChange={(event) => set("studentName")(event.target.value)}
+          label="Head of mentor name"
+          name="headMentorName"
+          value={values.headMentorName}
+          onChange={(event) => set("headMentorName")(event.target.value)}
           autoComplete="off"
           maxLength={120}
           required
-          error={errors.studentName}
+          error={errors.headMentorName}
         />
 
         <TextAreaField

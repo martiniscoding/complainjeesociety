@@ -15,18 +15,23 @@ export const TURNSTILE_TOKEN_MAX = 2048;
 
 /** What the public form posts. `website` is the honeypot — real people leave it empty. */
 export const complaintInputSchema = z.object({
-  mentorName: z
-    .string()
-    .trim()
-    .min(1, "Enter your mentor's name.")
-    .max(NAME_MAX, `Keep this under ${NAME_MAX} characters.`),
   studentName: z
-    .string()
+    .string({ error: "Enter your name." })
     .trim()
     .min(1, "Enter your name.")
     .max(NAME_MAX, `Keep this under ${NAME_MAX} characters.`),
+  mentorName: z
+    .string({ error: "Enter your mentor's name." })
+    .trim()
+    .min(1, "Enter your mentor's name.")
+    .max(NAME_MAX, `Keep this under ${NAME_MAX} characters.`),
+  headMentorName: z
+    .string({ error: "Enter your head of mentor's name." })
+    .trim()
+    .min(1, "Enter your head of mentor's name.")
+    .max(NAME_MAX, `Keep this under ${NAME_MAX} characters.`),
   complaint: z
-    .string()
+    .string({ error: "Write your complaint." })
     .trim()
     .min(COMPLAINT_MIN, `Write at least ${COMPLAINT_MIN} characters.`)
     .max(COMPLAINT_MAX, `Keep your complaint under ${COMPLAINT_MAX} characters.`),

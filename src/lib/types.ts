@@ -1,8 +1,10 @@
 /** Shape the admin UI works with — dates arrive from the API as ISO strings. */
 export type ComplaintRecord = {
   id: string;
-  mentorName: string;
   studentName: string;
+  mentorName: string;
+  /** Null on complaints filed before this field was added to the form. */
+  headMentorName: string | null;
   complaint: string;
   isResolved: boolean;
   createdAt: string;
