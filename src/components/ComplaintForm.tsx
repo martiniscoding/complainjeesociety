@@ -142,7 +142,7 @@ export function ComplaintForm() {
       >
         <TextField
           ref={firstFieldRef}
-          label="Your name"
+          label="Your full name"
           name="studentName"
           value={values.studentName}
           onChange={(event) => set("studentName")(event.target.value)}
@@ -153,7 +153,7 @@ export function ComplaintForm() {
         />
 
         <TextField
-          label="Mentor name"
+          label="Mentor's full name"
           name="mentorName"
           value={values.mentorName}
           onChange={(event) => set("mentorName")(event.target.value)}
@@ -164,7 +164,7 @@ export function ComplaintForm() {
         />
 
         <TextField
-          label="Head of mentor name"
+          label="Head of mentor's full name"
           name="headMentorName"
           value={values.headMentorName}
           onChange={(event) => set("headMentorName")(event.target.value)}
