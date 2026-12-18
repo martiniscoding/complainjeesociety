@@ -6,7 +6,11 @@ import {
   clientIp,
 } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
-import { complaintSubmissionSchema, fieldErrors } from "@/lib/validation";
+import {
+  TURNSTILE_ENABLED,
+  complaintSubmissionSchema,
+  fieldErrors,
+} from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -51,45 +55,49 @@ export async function POST(request: Request) {
     );
   }
 
-  const verdict = await verifyTurnstileToken(
-    parsed.data.turnstileToken,
-    ip,
-  );
+  // The bot check, skipped entirely while TURNSTILE_ENABLED is false. The
+  // branch below is left intact so turning it back on is a one-line change.
+  if (TURNSTILE_ENABLED) {
+    const verdict = await verifyTurnstileToken(
+      parsed.data.turnstileToken ?? "",
+      ip,
+    );
 
-  if (!verdict.ok) {
-    if (verdict.reason === "not-configured") {
-      return NextResponse.json(
-        { error: "Verification isn't configured on this deployment." },
-        { status: 500 },
-      );
-    }
+    if (!verdict.ok) {
+      if (verdict.reason === "not-configured") {
+        return NextResponse.json(
+          { error: "Verification isn't configured on this deployment." },
+          { status: 500 },
+        );
+      }
 
-    if (verdict.reason === "unreachable") {
-      // Fail closed. Letting submissions through when Cloudflare is
-      // unreachable would hand an attacker a way to switch the check off.
-      return NextResponse.json(
-        {
-          error:
-            "We couldn't complete the verification check. Try again in a moment.",
-        },
-        { status: 503 },
-      );
-    }
+      if (verdict.reason === "unreachable") {
+        // Fail closed. Letting submissions through when Cloudflare is
+        // unreachable would hand an attacker a way to switch the check off.
+        return NextResponse.json(
+          {
+            error:
+              "We couldn't complete the verification check. Try again in a moment.",
+          },
+          { status: 503 },
+        );
+      }
 
-    if (verdict.reason === "expired") {
+      if (verdict.reason === "expired") {
+        return NextResponse.json(
+          {
+            error:
+              "That verification expired. We've refreshed it — please send again.",
+          },
+          { status: 403 },
+        );
+      }
+
       return NextResponse.json(
-        {
-          error:
-            "That verification expired. We've refreshed it — please send again.",
-        },
+        { error: "We couldn't verify that you're human. Please try again." },
         { status: 403 },
       );
     }
-
-    return NextResponse.json(
-      { error: "We couldn't verify that you're human. Please try again." },
-      { status: 403 },
-    );
   }
 
   // Last, and only for a submission that has passed everything else: the

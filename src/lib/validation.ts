@@ -8,6 +8,21 @@ const NAME_MAX = 120;
  * Turnstile bits shared by the browser and the server. They live here, not in
  * `lib/turnstile.ts`, so the client bundle never pulls in the verifier.
  */
+/**
+ * The bot check, off for now by request.
+ *
+ * Flip this to `true` to bring it back — nothing else needs changing, and no
+ * environment variable has to be set to turn it *off*, so a deploy can't
+ * accidentally re-enable it. The widget, the verifier and the action binding
+ * all stay in the tree, wired up and ready.
+ *
+ * What still guards the form without it: the honeypot, the per-IP limit of 5
+ * complaints an hour, and the global hourly write cap. What is gone: the only
+ * layer that stops a headless script, which can now post at the per-IP rate
+ * from every address it has.
+ */
+export const TURNSTILE_ENABLED: boolean = false;
+
 /** Tags the widget so a token minted for another form can't be spent here. */
 export const TURNSTILE_ACTION = "complaint";
 /** Cloudflare rejects anything longer, so neither do we. */
@@ -46,12 +61,18 @@ export type ComplaintInput = z.infer<typeof complaintInputSchema>;
  * What the API actually accepts. The Turnstile token lives here rather than in
  * `complaintInputSchema` so the form can validate its visible fields without
  * producing an error for an input nobody can see or fix by typing.
+ *
+ * With the check off the token becomes optional, but the length cap stays: an
+ * unbounded string from the public internet is worth refusing whether or not
+ * anyone reads it.
  */
 export const complaintSubmissionSchema = complaintInputSchema.extend({
-  turnstileToken: z
-    .string({ error: "Complete the verification check below." })
-    .min(1, "Complete the verification check below.")
-    .max(TURNSTILE_TOKEN_MAX),
+  turnstileToken: TURNSTILE_ENABLED
+    ? z
+        .string({ error: "Complete the verification check below." })
+        .min(1, "Complete the verification check below.")
+        .max(TURNSTILE_TOKEN_MAX)
+    : z.string().max(TURNSTILE_TOKEN_MAX).optional(),
 });
 
 export type ComplaintSubmission = z.infer<typeof complaintSubmissionSchema>;

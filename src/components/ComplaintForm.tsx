@@ -11,6 +11,7 @@ import {
 import {
   COMPLAINT_MAX,
   COMPLAINT_MIN,
+  TURNSTILE_ENABLED,
   complaintInputSchema,
   fieldErrors,
 } from "@/lib/validation";
@@ -70,8 +71,9 @@ export function ComplaintForm() {
     }
 
     // The widget normally solves in well under a second, so an empty token
-    // here almost always means the page just loaded.
-    if (!turnstileToken) {
+    // here almost always means the page just loaded. With the check off there
+    // is no widget and nothing to wait for.
+    if (TURNSTILE_ENABLED && !turnstileToken) {
       setToast(
         "Just finishing the verification check — try again in a moment.",
       );
@@ -85,7 +87,12 @@ export function ComplaintForm() {
       const response = await fetch("/api/complaints", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...parsed.data, turnstileToken }),
+        // `undefined` is dropped by JSON.stringify; `null` would not be, and
+        // the schema takes a string or nothing at all.
+        body: JSON.stringify({
+          ...parsed.data,
+          turnstileToken: turnstileToken ?? undefined,
+        }),
       });
 
       const payload = await response.json().catch(() => null);
@@ -211,11 +218,13 @@ export function ComplaintForm() {
           />
         </div>
 
-        <TurnstileWidget
-          onToken={setTurnstileToken}
-          ref={turnstileRef}
-          className="pt-1"
-        />
+        {TURNSTILE_ENABLED ? (
+          <TurnstileWidget
+            onToken={setTurnstileToken}
+            ref={turnstileRef}
+            className="pt-1"
+          />
+        ) : null}
 
         <div className="pt-1">
           <Button type="submit" loading={submitting} className="w-full sm:w-auto">

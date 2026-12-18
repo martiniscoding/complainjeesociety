@@ -123,7 +123,7 @@ src/
   components/
     ComplaintForm.tsx            Form, validation, success state
     TrustNotes.tsx               The two promises above the form
-    TurnstileWidget.tsx          The bot check, rendered explicitly
+    TurnstileWidget.tsx          The bot check, rendered explicitly (off)
     Field.tsx  Button.tsx  Toast.tsx  Seal.tsx  Wordmark.tsx
     admin/
       AdminDashboard.tsx         Fetching, filters, optimistic ticking
@@ -133,7 +133,7 @@ src/
   lib/auth.ts                    JWT sign + verify, cookie handling
   lib/validation.ts              zod schemas shared by client and server
   lib/rate-limit.ts              Per-IP limiter
-  lib/turnstile.ts               Cloudflare Turnstile siteverify (server only)
+  lib/turnstile.ts               Turnstile siteverify (server only, off)
   proxy.ts                       Route guard (Next 16's name for middleware)
 drizzle/                         Generated SQL migrations
 scripts/local-db.mts             The local Postgres
@@ -154,43 +154,61 @@ handler checks again on its own. A routing mistake alone can't expose the inbox.
 **The session cookie** is a `jose` HS256 JWT — httpOnly, `sameSite=lax`, secure
 in production, seven days. Changing `JWT_SECRET` signs everyone out.
 
-**Spam protection** is four layers: a honeypot field that people never see, a
-per-IP limit of 5 complaints an hour, a Cloudflare Turnstile check, and a
-global hourly ceiling on how much can be written at all. A bot
-that fills the honeypot gets the same `{ ok: true }` as everyone else and
-nothing is written, so it learns nothing. Sign-in attempts are limited
-separately (10 per 15 minutes).
+**Spam protection** is three layers right now: a honeypot field that people
+never see, a per-IP limit of 5 complaints an hour, and a global hourly ceiling
+on how much can be written at all. A bot that fills the honeypot gets the same
+`{ ok: true }` as everyone else and nothing is written, so it learns nothing.
+Sign-in attempts are limited separately (10 per 15 minutes).
 
-`POST /api/complaints` runs the cheap checks first and only then calls
-Cloudflare, so a request already headed for rejection never costs a round trip:
-honeypot → field validation → per-IP limit → Turnstile → global cap → insert.
-The global cap is counted **last**, deliberately: counting rejected attempts
-would let anyone exhaust the hourly budget with garbage and lock out the whole
-school — a denial of service dressed up as protection. Verification
-**fails closed** — if Cloudflare is unreachable the submission is refused with a
-503 rather than waved through, so nobody can disable the check by making
-siteverify time out. Tokens are bound to the `complaint` action, so a token
-minted against another form on the same sitekey won't spend here.
+A fourth layer, the Cloudflare Turnstile check, is **switched off** — see
+below.
+
+`POST /api/complaints` runs the cheap checks first, so a request already headed
+for rejection never costs a round trip: honeypot → field validation → per-IP
+limit → *(Turnstile, when on)* → global cap → insert. The global cap is counted
+**last**, deliberately: counting rejected attempts would let anyone exhaust the
+hourly budget with garbage and lock out the whole school — a denial of service
+dressed up as protection.
+
+### Turnstile is off
+
+`TURNSTILE_ENABLED` in `src/lib/validation.ts` is `false`, so the form renders
+no widget and the API verifies no token. Everything else about the integration
+is still in the tree and still wired up — the widget component, the siteverify
+call, the action binding, the hostname allowlist. **Flip that one constant to
+`true` to bring the check back.** It is a constant rather than an environment
+variable on purpose: turning the check *off* needs no configuration anywhere,
+so no deploy can quietly re-enable it, and no missing variable can quietly
+disable it.
+
+When it is on, verification **fails closed** — if Cloudflare is unreachable the
+submission is refused with a 503 rather than waved through, so nobody can
+disable the check by making siteverify time out. Tokens are bound to the
+`complaint` action, so a token minted against another form on the same sitekey
+won't spend here.
 
 ### What this does and doesn't stop
 
-Turnstile ends the realistic attack: a script with no browser can't get a token
-at all. It is **not** a ceiling, and two gaps are worth knowing about.
+With Turnstile off, nothing stops a headless script from posting. It can't beat
+the per-IP limit from one address, but IP rotation is cheap, and the honeypot
+only catches bots naive enough to fill every field they find.
 
-Cloudflare's replay rejection is *eventually consistent* — their SLO covers
-repeats arriving five seconds or more after the first redemption, and they note
-that concurrent requests may both succeed. So one token, fired as a burst of
-simultaneous requests, can partly land. Separately, Turnstile-solving services
-sell tokens for roughly $1–3 per thousand.
+Turnstile, when on, ends that attack: a script with no browser can't get a
+token at all. Even then it is **not** a ceiling, and two gaps are worth knowing
+about. Cloudflare's replay rejection is *eventually consistent* — their SLO
+covers repeats arriving five seconds or more after the first redemption, and
+they note that concurrent requests may both succeed. So one token, fired as a
+burst of simultaneous requests, can partly land. Separately,
+Turnstile-solving services sell tokens for roughly $1–3 per thousand.
 
-Neither is fatal on its own, but the inbox is listed with a `.limit(500)` and
-no pagination, so roughly 500 junk rows would bury every real complaint. That
-is what the **global hourly cap** is for: a ceiling on total writes per hour,
-default 60, set with `COMPLAINT_GLOBAL_HOURLY_LIMIT`. It is the only layer that
-holds regardless of IP rotation, replay races or solver services, and
-Cloudflare's own documentation recommends rate limiting alongside Turnstile for
-exactly this reason. When it trips, the form answers 503 and says nothing was
-lost; the server logs it loudly, because it also turns real students away.
+Either way the inbox is listed with a `.limit(500)` and no pagination, so
+roughly 500 junk rows would bury every real complaint. That is what the
+**global hourly cap** is for: a ceiling on total writes per hour, default 60,
+set with `COMPLAINT_GLOBAL_HOURLY_LIMIT`. It is the only layer that holds
+regardless of IP rotation, replay races or solver services — and with the bot
+check off, it and the per-IP limit are the only ones left that hold at all.
+When it trips, the form answers 503 and says nothing was lost; the server logs
+it loudly, because it also turns real students away.
 
 ### Where the counters live
 
@@ -239,20 +257,28 @@ detected automatically; no build settings to change.
 
 Under **Settings → Environment Variables**, for Production *and* Preview:
 
-| Name                             | Value                                     |
-| -------------------------------- | ----------------------------------------- |
-| `DATABASE_URL`                   | The Neon pooled connection string         |
-| `ADMIN_PASSWORD`                 | A long password                           |
-| `JWT_SECRET`                     | `openssl rand -base64 32`                 |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | The Turnstile sitekey (public)            |
-| `TURNSTILE_SECRET_KEY`           | The Turnstile secret (never in a bundle)  |
+| Name              | Value                             |
+| ----------------- | --------------------------------- |
+| `DATABASE_URL`    | The Neon pooled connection string |
+| `ADMIN_PASSWORD`  | A long password                   |
+| `JWT_SECRET`      | `openssl rand -base64 32`         |
 
 `COMPLAINT_GLOBAL_HOURLY_LIMIT` is optional and defaults to 60.
 
-Both Turnstile values come from the Cloudflare dashboard → **Turnstile** → your
-widget. Add the deployment's hostname to that widget, or the check fails in the
-browser. Optionally set `TURNSTILE_ALLOWED_HOSTNAMES` to a comma-separated list
-to reject tokens solved anywhere else; leave it unset to keep previews working.
+The two Turnstile variables are **not needed** while the bot check is off, and
+setting them does nothing on its own. If you turn it back on by flipping
+`TURNSTILE_ENABLED` in `src/lib/validation.ts`, add both:
+
+| Name                             | Value                                    |
+| -------------------------------- | ---------------------------------------- |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | The Turnstile sitekey (public)           |
+| `TURNSTILE_SECRET_KEY`           | The Turnstile secret (never in a bundle) |
+
+Both come from the Cloudflare dashboard → **Turnstile** → your widget, and both
+must belong to the *same* widget. Add the deployment's hostname to that widget,
+or the check fails in the browser. Optionally set `TURNSTILE_ALLOWED_HOSTNAMES`
+to a comma-separated list to reject tokens solved anywhere else; leave it unset
+to keep previews working.
 
 Locally you need neither: with both unset, the app falls back to Cloudflare's
 always-passes test keys, which work on `localhost`. Don't set only one — a real
